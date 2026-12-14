@@ -1,4 +1,4 @@
-# Family Movie Night
+# WaTWaT (What To Watch Tonight)
 
 A mobile-first web app that answers one question quickly: what can the people on this couch happily watch tonight? Built from the Family Movie Night PRD (Dec 6, 2026).
 
@@ -8,6 +8,7 @@ A mobile-first web app that answers one question quickly: what can the people on
 |---|---|
 | `index.html` | Shell and styles. No build step. |
 | `app.js` | Screens: who's watching, tonight's preferences, picks, shortlist, vote, decision, follow-up, rating, profiles, services, pilot log. |
+| `wats.js` | Wat & Wat, the mascots: inline SVG poses, the popcorn-bucket rating scene, and every line they say. Turn them off under Streaming services. |
 | `engine.js` | Pure recommendation logic: eligibility, per-viewer taste, group ranking, explanations, zero-match help, onboarding batches, vote tally. |
 | `store.js` | Saves to the Claude artifact database when hosted there, with this device's storage as cache and fallback. |
 | `catalog.json` | 91-title curated US starter catalog. Streaming offers were entered by hand and show as **unverified** until the refresh runs. |

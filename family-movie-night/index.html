@@ -3,16 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Family Movie Night</title>
+<title>WaTWaT</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23d4213d'/%3E%3Cg fill='%23fff4d6' stroke='%233a1408' stroke-width='4'%3E%3Ccircle cx='40' cy='56' r='22'/%3E%3Ccircle cx='70' cy='64' r='15'/%3E%3C/g%3E%3Cg fill='%2322090f'%3E%3Ccircle cx='33' cy='54' r='4'/%3E%3Ccircle cx='46' cy='54' r='4'/%3E%3Ccircle cx='65' cy='62' r='3'/%3E%3Ccircle cx='75' cy='62' r='3'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,800&display=swap" rel="stylesheet">
 <style>
 /* VOICE: warm, quick, couch-side; a tool the whole family uses with one thumb.
    IDEA: a concession-stand popcorn box: red-and-white stripes, butter yellow, ticket-stub cards.
-   PICTURE: the popcorn bucket that fills as you rate, and poster cards that read like ticket stubs.
+   PICTURE: Wat & Wat in a popcorn bucket that react as you rate, and poster cards that read like ticket stubs.
    COLOUR and TYPE: cherry red, butter yellow, cream-white paper; night is the dark theater. Fredoka + Nunito Sans.
-   LAYOUT: one column up to 560px, sticky action bar at the thumb, sheets from the bottom. */
+   LAYOUT: one column up to 560px, sticky action bar at the thumb, sheets from the bottom.
+   MASCOTS: Wat & Wat, two popcorn kernels. Big Wat loves everything; Little Wat is not impressed. */
 :root{color-scheme:light dark;
   --bg:light-dark(#fff8f0,#17090d);--paper:light-dark(#ffffff,#25111a);--ink:light-dark(#22090f,#fff3ea);
   --soft:light-dark(#6b4a50,#d9b9bd);--line:light-dark(#f0d9d3,#3d1f29);
@@ -97,11 +99,6 @@ input[type=text],input[type=search],select{width:100%;min-height:48px;border-rad
 .rate{display:grid;gap:14px;justify-items:center;text-align:center}
 .rate .poster{width:150px;font-size:18px}
 .rating-label{font:600 28px Fredoka,sans-serif;min-height:34px}
-.bucket{width:120px;height:120px}
-.bucket .k{transition:transform .35s cubic-bezier(.3,1.6,.5,1),opacity .2s}
-.bucket .k.off{opacity:0;transform:translateY(16px)}
-.bucket.pop .k.top{animation:pop .7s ease-out}
-@keyframes pop{0%{transform:translateY(10px)}50%{transform:translateY(-16px)}100%{transform:none}}
 .shrug{font:600 22px "Nunito Sans",sans-serif;color:var(--soft);height:30px}
 .slider{width:100%;max-width:420px}
 .slider input{width:100%;height:44px;accent-color:var(--red)}
@@ -110,7 +107,37 @@ input[type=text],input[type=search],select{width:100%;min-height:48px;border-rad
 .stops{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 .stop{border:0;background:none;font-size:13px;font-weight:700;color:var(--soft);padding:6px 2px;min-height:44px;border-radius:10px;cursor:pointer;line-height:1.15}
 .stop[aria-pressed=true]{color:var(--ink);background:var(--chip)}
-@media (prefers-reduced-motion:reduce){.card,.bucket .k{transition:none}.bucket.pop .k.top{animation:none}}
+@media (prefers-reduced-motion:reduce){.card{transition:none}}
+/* Wat & Wat */
+.brand{display:flex;align-items:baseline;gap:10px;margin:0 0 6px}
+.wordmark{font:700 30px/1 Fredoka,sans-serif;color:var(--red);letter-spacing:.5px}
+.wordmark b{color:var(--ink);font-weight:700}
+.tagline{font-size:13px;font-weight:800;color:var(--soft)}
+.wats{display:flex;align-items:center;gap:6px;margin:6px 0 10px;color:var(--soft)}
+.wats-svg{width:150px;height:92px;flex:none;overflow:visible}
+.wats.big-stage .wats-svg{width:190px;height:117px}
+.bubbles{display:grid;gap:6px;flex:1}
+.bubble{position:relative;margin:0;padding:8px 12px;border-radius:16px;background:var(--paper);box-shadow:var(--shadow);font-weight:700;font-size:15px;line-height:1.3}
+.bubble.little{background:var(--butter);color:var(--butter-ink);justify-self:start}
+.bubble .who{display:block;font-size:11px;font-weight:800;opacity:.65;margin-bottom:1px}
+.hero .bubble{color:var(--ink)}
+.wat-face{width:30px;height:30px;flex:none}
+.bucket-scene{width:200px;height:163px;overflow:visible}
+.w-pop{animation:wpop .6s cubic-bezier(.3,1.6,.5,1)}
+.w-shrug{animation:wshrug .5s ease-in-out}
+.w-wave{animation:wwave 1.6s ease-in-out 2}
+.w-think{animation:wthink 1.2s ease-in-out infinite}
+@keyframes wpop{0%{translate:0 40px}60%{translate:0 -10px}100%{translate:0 0}}
+@keyframes wshrug{0%,100%{translate:0 0}50%{translate:0 -6px}}
+@keyframes wwave{0%,100%{rotate:0deg}25%{rotate:-4deg}75%{rotate:4deg}}
+@keyframes wthink{0%,100%{translate:0 0}50%{translate:0 -3px}}
+.w-wave,.w-think,.w-pop,.w-shrug{transform-box:fill-box;transform-origin:50% 100%}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:30;overflow:hidden}
+.confetti i{position:absolute;top:-30px;width:18px;height:18px;border-radius:50% 45% 55% 50%;background:#fff4d6;border:2px solid #e8b830;animation:fall 1.8s cubic-bezier(.3,.7,.6,1) forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+.swipe-hint{display:flex;align-items:center;gap:6px}
+.thinking{display:grid;place-items:center;min-height:50vh;text-align:center}
+@media (prefers-reduced-motion:reduce){.w-pop,.w-shrug,.w-wave,.w-think{animation:none}.confetti{display:none}}
 /* Compare and vote */
 .compare{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(150px,1fr);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
 .compare>div{scroll-snap-align:start;background:var(--paper);border-radius:18px;box-shadow:var(--shadow);padding:12px;display:grid;gap:8px;align-content:start}
@@ -134,7 +161,12 @@ input[type=text],input[type=search],select{width:100%;min-height:48px;border-rad
 </head>
 <body>
 <div class="top" aria-hidden="true"></div>
-<main class="wrap" id="app"><h1>Family Movie Night</h1><p class="muted">Loading the couch…</p></main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><g id="wk">
+<g fill="#3a1408"><circle r="38"/><circle cx="-26" cy="-18" r="26"/><circle cx="24" cy="-22" r="28"/><circle cx="-2" cy="-38" r="28"/><circle cx="-30" cy="12" r="24"/><circle cx="30" cy="10" r="24"/><circle cy="30" r="28"/><circle cx="-16" cy="28" r="22"/><circle cx="18" cy="28" r="22"/></g>
+<g fill="#fff4d6"><circle r="34"/><circle cx="-26" cy="-18" r="22"/><circle cx="24" cy="-22" r="24"/><circle cx="-2" cy="-38" r="24"/><circle cx="-30" cy="12" r="20"/><circle cx="30" cy="10" r="20"/><circle cy="30" r="24"/><circle cx="-16" cy="28" r="18"/><circle cx="18" cy="28" r="18"/></g>
+<g fill="#ffcd3c" opacity=".6"><circle cx="18" cy="30" r="14"/><circle cx="32" cy="10" r="10"/><circle cx="2" cy="40" r="12"/></g>
+<ellipse cx="-18" cy="-34" rx="9" ry="5" fill="#fff" opacity=".9"/></g></defs></svg>
+<main class="wrap" id="app"><p class="brand"><span class="wordmark">WaT<b>WaT</b></span><span class="tagline">What To Watch Tonight</span></p><p class="muted">Loading the couch…</p></main>
 <div id="layer"></div>
 <script type="module" src="app.js"></script>
 </body>

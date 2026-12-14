@@ -1,5 +1,6 @@
 import * as E from './engine.js';
 import { createStore, defaultState, ui as uiStore } from './store.js';
+import * as W from './wats.js';
 
 {
 const app = document.getElementById('app');
@@ -51,6 +52,23 @@ const typeLabel = t => t.type === 'series' ? 'TV series' : 'Movie';
 const lenLabel = t => t.type === 'series' ? (t.runtime ? `${t.runtime}m episodes` : 'Episode length unknown') : E.fmtRuntime(t.runtime);
 const unverified = () => meta.verified ? ' <span class="badge">JustWatch</span>' : ' <span class="badge" title="Entered by hand. Confirm in the app before you settle in.">unverified</span>';
 
+// ---------- Wat & Wat ----------
+const watsOn = () => S().household.wats !== false;
+const duo = (pose, lines, cls = '') => watsOn() ? W.duo(pose, lines?.[0], lines?.[1], cls) : '';
+const brand = '<p class="brand"><span class="wordmark">WaT<b>WaT</b></span><span class="tagline">What To Watch Tonight</span></p>';
+const calm = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+function haptic(ms = 12) { try { navigator.vibrate?.(ms); } catch { /* not supported */ } }
+function confetti() {
+  if (!watsOn() || calm()) return;
+  const c = document.createElement('div'); c.className = 'confetti'; c.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < 24; i++) {
+    const k = document.createElement('i'); const sz = 12 + Math.random() * 14;
+    k.style.left = `${Math.random() * 100}%`; k.style.width = k.style.height = `${sz}px`; k.style.animationDelay = `${Math.random() * 0.5}s`;
+    c.appendChild(k);
+  }
+  document.body.appendChild(c); setTimeout(() => c.remove(), 2600);
+}
+
 function go(view, patch = {}) { U = { ...U, ...patch, view }; uiStore.save(U); render(); window.scrollTo(0, 0); }
 function saveUI() { uiStore.save(U); }
 
@@ -81,7 +99,7 @@ V.picker = () => {
   const fu = done && byId[done.chosen] ? `<div class="panel alert"><b>Did you watch ${esc(byId[done.chosen].title)}?</b>
     <p class="small muted" style="margin:4px 0 10px">Chosen ${fmtDate(done.chosenAt)} by ${esc(names(done.viewers))}.</p>
     <div class="grid2"><button class="btn primary" data-act="fuYes" data-sid="${done.id}">Yes, rate it</button><button class="btn" data-act="fuNo" data-sid="${done.id}">We didn't</button></div></div>` : '';
-  return `<h1>Who's watching?</h1>${fu}
+  return `${brand}${duo('wave', W.LINES.picker[Math.min(sel.length, 5)])}<h1>Who's watching?</h1>${fu}
   <p class="muted" style="margin:8px 0 0">Tap everyone on the couch.</p>
   <div class="tiles" role="group" aria-label="Viewers">${S().profiles.map(p => `<button class="tile" data-act="toggle" data-id="${p.id}" aria-pressed="${sel.includes(p.id)}">${avatar(p)}<span class="name">${esc(p.name)}</span><span class="check">${ICON.check}</span></button>`).join('')}</div>
   <div class="minor" style="padding:0"><button data-act="go" data-v="profiles">Edit profiles</button><button data-act="go" data-v="household">Streaming services</button><button data-act="go" data-v="log">Pilot log</button></div>
@@ -93,6 +111,7 @@ V.lobby = () => {
   const resume = s.picks.length || s.shortlist.length;
   return `<div class="bar"><button class="back" data-act="go" data-v="picker" aria-label="Change viewers">${ICON.back}</button><span class="grow muted small">Tonight</span></div>
   <div class="hero"><div style="display:flex;gap:6px;margin-bottom:14px">${vs.map(p => avatar(p, true)).join('')}</div><h1>${esc(names(s.viewers))}</h1><p style="margin:8px 0 0;opacity:.9">${vs.length === 1 ? 'A movie for one.' : 'Let’s find something everyone can enjoy.'}</p></div>
+  ${duo('liked', W.seedPick(W.LINES.lobby, s.id))}
   <button class="btn butter block" style="min-height:60px;font-size:19px" data-act="find">Find me a movie</button>
   ${resume ? `<button class="btn ghost block" style="margin-top:10px" data-act="go" data-v="picks">Back to tonight’s picks${s.shortlist.length ? ` (${s.shortlist.length} saved)` : ''}</button>` : ''}
   <div class="panel"><h3>Profiles</h3><ul class="list">${vs.map(p => {
@@ -106,6 +125,7 @@ V.tonight = () => {
   const seg = (k, opts) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button class="chip" data-act="pref" data-k="${k}" data-val="${v}" aria-pressed="${String(p[k] ?? '') === String(v)}">${l}</button>`).join('')}</div>`;
   return `<div class="bar"><button class="back" data-act="go" data-v="lobby" aria-label="Back">${ICON.back}</button><h2 class="grow">What sounds good?</h2></div>
   <p class="muted" style="margin-top:0">All optional. Skip it with Surprise us.</p>
+  ${duo(p.moods.includes('suspense') ? 'meh' : (p.moods.length || p.maxMinutes) ? 'liked' : 'wave', tonightLines(p))}
   <div class="row"><span class="lab">Format</span>${seg('format', [['movie', 'Movie'], ['series', 'TV series'], ['either', 'Either']])}</div>
   <div class="row"><span class="lab">Time we have</span>${seg('maxMinutes', [['', 'Any'], [60, '60m'], [90, '90m'], [120, '2h'], [150, '2½h']])}
     ${p.format !== 'movie' ? '<p class="tiny muted" style="margin:6px 0 0">Series fit by one episode.</p>' : ''}</div>
@@ -116,6 +136,13 @@ V.tonight = () => {
   </div></div>
   <div class="dock"><div><button class="btn ghost" data-act="surprise">Surprise us</button><button class="btn primary" data-act="showPicks">Show picks</button></div></div>`;
 };
+
+function tonightLines(p) {
+  const last = p.moods.at(-1);
+  const little = last ? W.LINES.mood[last] : p.maxMinutes ? W.LINES.time[p.maxMinutes] : p.rewatch ? 'Comfort food. Respect.' : W.LINES.tonightDefault[1];
+  const big = last === 'funny' ? 'Hee hee! Yes!' : (p.moods.length || p.maxMinutes || p.rewatch) ? 'Ooh, good choices.' : W.LINES.tonightDefault[0];
+  return [big, little];
+}
 
 function prefSummary(p) {
   const bits = [p.format === 'movie' ? 'Movies' : p.format === 'series' ? 'TV series' : 'Movies or series'];
@@ -130,6 +157,7 @@ function currentRanked(s) { return E.rankTitles(catalog, ctxOf(s)); }
 V.picks = () => {
   const s = ensureSession();
   if (!s.viewers.length) { U.view = 'picker'; return V.picker(); }
+  if (U.thinking && watsOn()) return `<div class="thinking"><div>${duo('think', ['Hmm.', 'Hmmmm.'], 'big-stage')}<p class="muted">Finding picks for ${esc(names(s.viewers))}…</p></div></div>`;
   const ranked = currentRanked(s);
   const map = Object.fromEntries(ranked.map(r => [r.title.id, r]));
   s.picks = s.picks.filter(id => map[id]);
@@ -138,14 +166,15 @@ V.picks = () => {
   let body = '';
   if (!ranked.length && !s.picks.length) {
     const h = E.zeroMatchHelp(catalog, ctxOf(s));
-    body = `<div class="panel alert"><h3>Nothing fits yet</h3><p>${esc(h.msg)}</p>${h.label ? `<button class="btn primary block" data-act="fix">${esc(h.label)}</button>` : ''}<button class="btn link" data-act="go" data-v="tonight">Change filters</button>${s.shortlist.length ? `<button class="btn link" data-act="sheet" data-k="shortlist">Review shortlist</button>` : ''}</div>`;
+    body = `<div class="panel alert">${duo('meh', W.LINES.zero)}<h3>Nothing fits yet</h3><p>${esc(h.msg)}</p>${h.label ? `<button class="btn primary block" data-act="fix">${esc(h.label)}</button>` : ''}<button class="btn link" data-act="go" data-v="tonight">Change filters</button>${s.shortlist.length ? `<button class="btn link" data-act="sheet" data-k="shortlist">Review shortlist</button>` : ''}</div>`;
   } else {
     if (s.passCount - (s.recoverAt || 0) >= 3) {
-      body += `<div class="panel alert"><h3>Not feeling these?</h3><div style="display:grid;gap:8px;margin-top:10px">
+      body += `<div class="panel alert">${duo('sad', W.LINES.recover)}<h3>Not feeling these?</h3><div style="display:grid;gap:8px;margin-top:10px">
       ${s.shortlist.length ? `<button class="btn" data-act="sheet" data-k="shortlist">Look at the shortlist (${s.shortlist.length})</button>` : ''}
       <button class="btn" data-act="different">Three different picks</button><button class="btn" data-act="go" data-v="tonight">Change one filter</button>
       <button class="btn link" data-act="dismissRecover">Keep going</button></div></div>`;
     }
+    else body += duo('liked', W.seedPick(W.LINES.picksHead, s.id + s.passCount));
     body += s.picks.map(id => card(map[id], s)).join('');
     if (s.picks.length === 1 && ranked.length === 1) body += '<p class="small muted">That’s the only title that fits tonight’s settings.</p>';
   }
@@ -162,7 +191,7 @@ function card(r, s) {
   const t = r.title, L = links(t);
   const thin = s.viewers.every(id => ['unknown', 'weak'].includes(r.fits[id]?.conf));
   return `<article class="card" data-swipe="${t.id}" aria-label="${esc(t.title)}">
-  <div class="swipe-hint r">Maybe</div><div class="swipe-hint l">Pass</div>
+  <div class="swipe-hint r">${watsOn() ? W.face('big', 'grin') : ''}Maybe</div><div class="swipe-hint l">${watsOn() ? W.face('little', 'grumpy') : ''}Pass</div>
   <div class="stub">${poster(t)}<div><h3>${esc(t.title)}</h3>
     <div class="meta"><span>${t.year}</span><span>${typeLabel(t)}</span><span>${lenLabel(t)}</span>${t.cert ? `<span>${esc(t.cert)}</span>` : ''}</div>
     <div class="where">${esc(offerText(r.offer))}${unverified()}</div>
@@ -192,13 +221,13 @@ V.vote = () => {
   const head = `<div class="bar"><button class="back" data-act="go" data-v="picks" aria-label="Back to picks">${ICON.back}</button><span class="grow muted small">Shortlist vote · one phone</span></div>`;
   if (st.stage !== 'reveal') {
     const p = vs[st.i];
-    if (st.stage === 'handoff') return head + `<div class="rate" style="margin-top:30px">${avatar(p)}<h1>Pass the phone to ${esc(p.name)}</h1><p class="muted">Votes stay hidden until everyone has had a turn.</p><button class="btn primary block" data-act="voteReady">I’m ${esc(p.name)}</button></div>`;
+    if (st.stage === 'handoff') return head + `${duo('wave', [`Pass the phone to ${p.name}!`, W.LINES.handoff[1]])}<div class="rate" style="margin-top:16px">${avatar(p)}<h1>Pass the phone to ${esc(p.name)}</h1><p class="muted">Votes stay hidden until everyone has had a turn.</p><button class="btn primary block" data-act="voteReady">I’m ${esc(p.name)}</button></div>`;
     return head + `<h2>${esc(p.name)}, pick one favorite</h2><div style="display:grid;gap:10px;margin-top:16px">${s.shortlist.map(id => `<button class="btn block" style="justify-content:flex-start;min-height:64px" data-act="voteFor" data-id="${id}">${esc(byId[id].title)} <span class="muted small">${lenLabel(byId[id])}</span></button>`).join('')}<button class="btn ghost block" data-act="voteFor" data-id="">Abstain</button></div>`;
   }
   const r = E.tallyVotes(s.votes, s.shortlist);
   const max = Math.max(1, ...Object.values(r.totals));
   const order = [...s.shortlist].sort((a, b) => r.totals[b] - r.totals[a]);
-  return head + `<h1>${r.tie ? 'It’s a tie' : r.leaders.length ? `${esc(byId[r.leaders[0]].title)} leads` : 'Everyone abstained'}</h1>
+  return head + `${duo(r.tie ? 'tie' : r.leaders.length ? 'yay' : 'sad', r.tie ? W.LINES.tie : r.leaders.length ? W.LINES.winner : W.LINES.abstain)}<h1>${r.tie ? 'It’s a tie' : r.leaders.length ? `${esc(byId[r.leaders[0]].title)} leads` : 'Everyone abstained'}</h1>
   <div class="panel">${order.map(id => `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(byId[id].title)}</b><span>${r.totals[id]}</span></div><div class="vote-bar" style="width:${(r.totals[id] / max) * 100}%;${r.totals[id] ? '' : 'opacity:.2;width:6px'}"></div></div>`).join('')}
   ${r.abstain ? `<p class="small muted">${r.abstain} abstained.</p>` : ''}</div>
   <p class="small muted">${r.tie ? 'Here are the tied titles side by side. Watch the trailers and decide together.' : 'The vote is advice. You make the call.'} Votes end with tonight and never become ratings.</p>
@@ -210,7 +239,11 @@ V.chosen = () => {
   if (!t) { U.view = 'picker'; return V.picker(); }
   const o = E.bestOffer(t, S().household, s.prefs) || E.bestOffer(t, { ...S().household, rentals: { enabled: true, ceiling: 99 } });
   const svc = o && E.SERVICES.find(x => x.id === o.service);
-  return `<div class="hero"><p style="margin:0 0 6px;font-weight:800;opacity:.9">Tonight’s pick</p><h1>${esc(t.title)}</h1><p style="margin:8px 0 0">${t.year} · ${typeLabel(t)} · ${lenLabel(t)}${t.cert ? ' · ' + esc(t.cert) : ''}</p></div>
+  const took = s.chosenAt - s.openedAt;
+  const others = S().sessions.filter(x => x.status === 'chosen' && x.id !== s.id).map(x => x.chosenAt - x.openedAt);
+  const pair = W.seedPick(W.LINES.chosen, s.id);
+  const big = others.length && took < Math.min(...others) ? W.LINES.record : took <= 5 * 60000 ? W.LINES.fast : pair[0];
+  return `${duo('yay', [big, pair[1]], 'big-stage')}<div class="hero"><p style="margin:0 0 6px;font-weight:800;opacity:.9">Tonight’s pick</p><h1>${esc(t.title)}</h1><p style="margin:8px 0 0">${t.year} · ${typeLabel(t)} · ${lenLabel(t)}${t.cert ? ' · ' + esc(t.cert) : ''}</p></div>
   <div class="stub" style="display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px">${poster(t)}<div><div class="where">${esc(offerText(o))}${unverified()}</div><p class="premise">${esc(t.premise)}</p><p class="small muted">Decided in ${fmtDur(s.chosenAt - s.openedAt)}.</p></div></div>
   <div style="display:grid;gap:10px;margin-top:16px">
     ${svc ? `<a class="btn primary block" href="${svc.url}" target="_blank" rel="noopener" data-act="provider" data-id="${t.id}">Open ${esc(svc.name)}</a>` : ''}
@@ -223,10 +256,8 @@ V.chosen = () => {
 // ----- rating -----
 const RATER = `<div class="rater rate" style="width:100%">
   <div class="rating-label" id="rl" aria-live="polite">Not rated yet</div>
-  <svg class="bucket" id="bk" viewBox="0 0 120 120" aria-hidden="true">
-    <g id="kern">${[[38, 40], [52, 34], [66, 36], [80, 41], [45, 28], [59, 24], [73, 28], [33, 32], [87, 33], [52, 16], [66, 15], [60, 6]].map(([x, y], i) => `<circle class="k off${i > 8 ? ' top' : ''}" data-i="${i}" cx="${x}" cy="${y + 14}" r="9" fill="#fff6d8" stroke="#e8b830" stroke-width="2"/>`).join('')}</g>
-    <path d="M24 50h72l-9 64H33z" fill="#fff"/><path d="M33 50h10l-2 64h-8zM53 50h10l-1 64h-8zM73 50h10l-3 64h-8z" fill="#d4213d"/><path d="M22 46h76v8H22z" rx="3" fill="#ffcd3c"/>
-  </svg>
+  <div id="scene" data-v=""></div>
+  <p class="bubble big" id="rq" hidden></p>
   <div class="shrug" id="sh"></div>
   <div class="slider"><input type="range" min="1" max="5" step="1" value="3" id="rg" class="untouched" aria-label="Your rating" aria-valuetext="Not rated yet">
   <div class="stops">${E.STOPS.map(st => `<button class="stop" data-act="stop" data-v="${st.v}" aria-pressed="false">${st.label}</button>`).join('')}</div></div></div>`;
@@ -237,9 +268,14 @@ function paintRater(v) {
   document.getElementById('rl').textContent = st ? st.label : 'Not rated yet';
   rg.classList.toggle('untouched', !st); if (st) rg.value = v;
   rg.setAttribute('aria-valuetext', st ? st.label : 'Not rated yet');
-  const n = [0, 2, 4, 7, 9, 12][v || 0];
-  document.querySelectorAll('#kern .k').forEach(k => k.classList.toggle('off', +k.dataset.i >= n));
-  const bk = document.getElementById('bk'); bk.classList.remove('pop'); if (v === 5) { void bk.getBBox(); bk.classList.add('pop'); }
+  const sc = document.getElementById('scene');
+  if (sc && sc.dataset.v !== String(v || 0)) { sc.innerHTML = W.bucketScene(v || 0); sc.dataset.v = String(v || 0); }
+  const q = document.getElementById('rq');
+  if (q) {
+    const [b, l] = W.LINES.rate[v || 0]; const who = b ? 'big' : 'little';
+    q.hidden = !watsOn(); q.className = `bubble ${who}`;
+    q.innerHTML = `<span class="who">${who === 'big' ? 'Big Wat' : 'Little Wat'}</span>${W.esc(b || l)}`;
+  }
   document.getElementById('sh').textContent = v === 1 ? '¯\\_(ツ)_/¯' : '';
   document.querySelectorAll('.stop').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === v)));
   const save = document.getElementById('rsave'); if (save) save.disabled = U.view === 'followup' ? !(v || U.fu?.draft?.again) : !(v || U.rate?.draft?.willing);
@@ -291,7 +327,7 @@ V.followup = () => {
   if (!p) { U.fu.i++; return F.i < s.viewers.length ? V.followup() : V.picker(); }
   const d = F.draft || {};
   return `<div class="bar"><button class="back" data-act="go" data-v="picker" aria-label="Back">${ICON.back}</button><div class="grow"><b>${esc(p.name)}’s turn</b><br><span class="small muted">${F.i + 1} of ${s.viewers.length}</span></div></div>
-  <div class="rate">${poster(t)}<h2>How was ${esc(t.title)}?</h2>${RATER}
+  ${duo('wave', W.LINES.followup)}<div class="rate">${poster(t)}<h2>How was ${esc(t.title)}?</h2>${RATER}
   <div class="row" style="width:100%;text-align:left"><span class="lab">Would you have picked it again?</span><div class="seg"><button class="chip" data-act="again" data-v="yes" aria-pressed="${d.again === 'yes'}">Yes</button><button class="chip" data-act="again" data-v="no" aria-pressed="${d.again === 'no'}">No</button></div></div></div>
   <div class="dock"><div><button class="btn ghost" data-act="fuSkip">Skip</button><button class="btn primary" id="rsave" data-act="fuSave" ${d.rating || d.again ? '' : 'disabled'}>Save</button></div></div>`;
 };
@@ -333,11 +369,12 @@ V.household = () => {
   const h = S().household, first = !h.servicesConfirmed;
   const row = (kind, x) => `<label class="check-row"><input type="checkbox" data-on="svc" data-kind="${kind}" data-id="${x.id}" ${h[kind].includes(x.id) ? 'checked' : ''}><span class="grow">${esc(x.name)}</span></label>`;
   return `<div class="bar">${first ? '' : `<button class="back" data-act="go" data-v="picker" aria-label="Back">${ICON.back}</button>`}<h2 class="grow">${first ? 'One-time setup' : 'Streaming services'}</h2></div>
-  ${first ? '<p>Check the services this household pays for. Picks default to titles included with these. You can change this any time.</p>' : ''}
+  ${first ? `${brand}${duo('wave', ['Hi! We’re Wat & Wat.', 'We help you pick. Mostly he talks.'])}<p>Check the services this household pays for. Picks default to titles included with these. You can change this any time.</p>` : ''}
   <div class="panel">${E.SERVICES.map(x => row('services', x)).join('')}</div>
   <div class="panel"><span class="lab">Add-on channels</span>${E.ADDONS.map(x => row('addons', x)).join('')}</div>
   <div class="panel"><span class="lab">Paid rentals</span><label class="check-row"><input type="checkbox" data-on="rentals" ${h.rentals.enabled ? 'checked' : ''}><span class="grow">Allow rentals for an especially good match</span></label>
     ${h.rentals.enabled ? `<p class="small" style="margin:10px 0 6px">Price ceiling</p><div class="seg">${[2.99, 3.99, 5.99, 7.99].map(c => `<button class="chip" data-act="ceiling" data-v="${c}" aria-pressed="${h.rentals.ceiling === c}">$${c}</button>`).join('')}</div>` : '<p class="tiny muted">Off by default. Rentals only show up when you turn this on.</p>'}</div>
+  ${first ? '' : `<div class="panel"><span class="lab">Wat &amp; Wat</span><label class="check-row"><input type="checkbox" data-on="wats" ${watsOn() ? 'checked' : ''}><span class="grow">Show Big Wat and Little Wat, their commentary, and the confetti</span></label></div>`}
   ${first ? '' : `<div class="panel small"><span class="lab">Catalog</span><p style="margin:0">${catalog.filter(t => t.status !== 'upcoming').length} titles available, ${catalog.filter(t => t.status === 'upcoming').length} upcoming. Region: ${esc(h.region)}. Offers checked ${esc(meta.checkedAt || 'unknown')}.</p><p class="muted" style="margin:6px 0 0">${esc(meta.source || '')}</p>
   <p class="muted" style="margin:6px 0 0">Saved ${store.mode() === 'account' ? 'to your Claude account, so it’s the same on every device you sign in on' : 'on this device only'}.</p>
   <div class="grid2" style="margin-top:10px"><button class="btn" data-act="copyData">Copy all data</button><button class="btn ghost" data-act="reset" style="color:var(--red)">${armed === 'reset' ? 'Tap again to erase' : 'Start fresh'}</button></div></div>`}
@@ -360,6 +397,7 @@ V.log = () => {
   const noAgain = regret.filter(r => r.again === 'no');
   return `<div class="bar"><button class="back" data-act="go" data-v="picker" aria-label="Back">${ICON.back}</button><h2 class="grow">Pilot log</h2></div>
   <div class="hero"><p style="margin:0;font-weight:800">Target: under 5 minutes on 3 of the first 4 weekends</p><div class="stat" style="margin-top:10px">${fast} of ${first4.length}</div><p style="margin:6px 0 0;opacity:.9">${first4.length < 4 ? `${4 - first4.length} weekend trial${4 - first4.length === 1 ? '' : 's'} to go.` : fast >= 3 ? 'Target met.' : 'Target missed. Look at the passes below.'}</p></div>
+  ${first4.length >= 4 && fast >= 3 ? duo('yay', W.LINES.logMet) : duo('think', W.LINES.logOpen)}
   <div class="grid2"><div class="panel"><div class="stat">${med == null ? '–' : fmtDur(med)}</div><span class="small muted">Median time to decide</span></div><div class="panel"><div class="stat">${abandoned}</div><span class="small muted">Abandoned sessions</span></div>
   <div class="panel"><div class="stat">${setup ? fmtDur(setup) : '–'}</div><span class="small muted">Profile setup, measured separately</span></div><div class="panel"><div class="stat">${noAgain.length}</div><span class="small muted">“Wouldn’t pick it again” answers</span></div></div>
   ${noAgain.length ? `<p class="small">${esc([...new Set(noAgain.map(r => prof(r.pid)?.name || 'Someone'))].join(', '))} said no at least once. A fast pick one person keeps regretting is a poor result.</p>` : ''}
@@ -386,18 +424,19 @@ function renderLayer() {
       <button class="btn link block" data-act="closeSheet">Cancel</button><p class="tiny muted">Undo any time from that person’s profile.</p></div></div>`;
     } else if (sheet.k === 'shortlist') {
       h = `<div class="sheet-bg" data-act="closeSheet"><div class="sheet" role="dialog" aria-modal="true" aria-label="Shortlist" data-stop><div class="bar"><h2 class="grow">Tonight’s shortlist</h2><button class="btn link" data-act="closeSheet">Close</button></div>
-      ${s.shortlist.length ? compareGrid(s.shortlist, s, true) : '<p class="muted">Swipe right or tap Maybe tonight to save a title here.</p>'}
+      ${s.shortlist.length ? compareGrid(s.shortlist, s, true) : `${duo('wave', W.LINES.emptyShort)}<p class="muted">Swipe right or tap Maybe tonight to save a title here.</p>`}
       ${E.canVote(s) ? '<button class="btn butter block" style="margin-top:14px" data-act="vote">Take a vote</button>' : s.shortlist.length >= 2 ? '' : ''}</div></div>`;
     }
   }
   if (toast) {
-    h += `<div class="toast" role="status"><span class="grow">${esc(toast.text)}</span>${toast.undo ? '<button data-act="undo">Undo</button>' : ''}
+    const sp = watsOn() && toast.speaker;
+    h += `<div class="toast" role="status">${sp ? W.face(sp.who, sp.face) : ''}<span class="grow">${sp ? `<b style="color:var(--butter)">${esc(sp.line)}</b> ` : ''}${esc(toast.text)}</span>${toast.undo ? '<button data-act="undo">Undo</button>' : ''}
     ${toast.why ? `<div class="why"><span class="tiny" style="width:100%;opacity:.8">Why? Optional, helps tune picks.</span>${['Seen it', 'Not tonight’s mood', 'Too long', 'Not for us'].map(w => `<button data-act="why" data-id="${toast.why}" data-v="${w}">${w}</button>`).join('')}</div>` : ''}</div>`;
   }
   layer.innerHTML = h;
 }
-function showToast(text, undo, why) {
-  toast = { text, undo, why }; clearTimeout(toastTimer);
+function showToast(text, undo, why, speaker) {
+  toast = { text, undo, why, speaker }; clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { toast = null; renderLayer(); }, why ? 9000 : 6000);
   renderLayer();
 }
@@ -422,13 +461,16 @@ function act(s, kind, id, extra) {
   if (kind === 'maybe') { s.shortlist.push(id); log(s, 'maybe', id); }
   if (kind === 'pass') { s.passed[id] = ''; s.passCount++; log(s, 'pass', id); }
   if (kind === 'hide') { const p = prof(extra); p.hides[id] = Date.now(); log(s, 'hide', id); }
-  store.save(); render();
-  const t = byId[id].title;
+  store.save(); render(); haptic();
+  const t = byId[id].title, n = s.events.length;
+  const speaker = kind === 'maybe' ? { who: 'big', face: 'grin', line: W.seedPick(W.LINES.maybe, n) }
+    : kind === 'pass' ? { who: 'little', face: 'skeptic', line: W.seedPick(W.LINES.pass, n) }
+    : { who: 'little', face: 'flat', line: 'Gone. Forever-ish.' };
   showToast(kind === 'maybe' ? `Saved ${t} for tonight.` : kind === 'pass' ? `Passed on ${t} for tonight.` : `Hidden for ${prof(extra).name}.`, () => {
     Object.assign(s, prev);
     if (kind === 'hide') delete prof(extra).hides[id];
     store.save(); render();
-  }, kind === 'pass' ? id : null);
+  }, kind === 'pass' ? id : null, speaker);
 }
 
 const A = {
@@ -443,10 +485,10 @@ const A = {
   pref: d => { const s = cur(); s.prefs[d.k] = d.k === 'maxMinutes' ? (d.val ? +d.val : null) : d.val; s.picks = []; store.save(); render(); },
   mood: d => { const s = cur(); const m = s.prefs.moods; s.prefs.moods = m.includes(d.id) ? m.filter(x => x !== d.id) : [...m, d.id]; s.picks = []; store.save(); render(); },
   flag: d => { const s = cur(); s.prefs[d.k] = d.k === 'rentals' ? s.prefs.rentals === false : !s.prefs[d.k]; s.picks = []; store.save(); render(); },
-  showPicks: () => { cur().picks = []; store.save(); go('picks'); },
-  surprise: () => { const s = cur(); s.prefs = defaultPrefs(); s.surprise = true; s.picks = []; store.save(); go('picks'); },
+  showPicks: () => { cur().picks = []; store.save(); think(); },
+  surprise: () => { const s = cur(); s.prefs = defaultPrefs(); s.surprise = true; s.picks = []; store.save(); think(); },
   fix: () => { const s = cur(); const h = E.zeroMatchHelp(catalog, ctxOf(s)); Object.assign(s.prefs, h.patch); s.picks = []; store.save(); render(); },
-  choose: d => { const s = cur(); s.status = 'chosen'; s.chosen = d.id; s.chosenAt = Date.now(); log(s, 'choose', d.id); sheet = null; toast = null; store.save(); go('chosen'); },
+  choose: d => { const s = cur(); s.status = 'chosen'; s.chosen = d.id; s.chosenAt = Date.now(); log(s, 'choose', d.id); sheet = null; toast = null; store.save(); go('chosen'); haptic(30); confetti(); },
   maybe: d => act(cur(), 'maybe', d.id),
   pass: d => act(cur(), 'pass', d.id),
   hideFor: d => { sheet = null; act(cur(), 'hide', d.id, d.pid); },
@@ -551,6 +593,13 @@ const A = {
   reset: () => { if (armed !== 'reset') { armed = 'reset'; render(); return; } armed = null; store.replace(defaultState()); U = { view: 'household', sel: [] }; render(); },
 };
 
+// A short "Hmm. Hmmmm." while picks load. Skipped with reduced motion or with the Wats turned off.
+function think() {
+  if (!watsOn() || calm()) { go('picks'); return; }
+  U.thinking = true; go('picks');
+  setTimeout(() => { U.thinking = false; if (U.view === 'picks') render(); }, 750);
+}
+
 function setRating(v) {
   const D = U.view === 'followup' ? (U.fu.draft ||= {}) : U.rate.draft;
   D.rating = v; paintRater(v);
@@ -583,6 +632,7 @@ document.addEventListener('change', e => {
   if (on === 'limit') { prof(U.pid).limits[el.dataset.k] = el.value || null; store.save(); }
   if (on === 'svc') { const k = el.dataset.kind; h[k] = el.checked ? [...new Set([...h[k], el.dataset.id])] : h[k].filter(x => x !== el.dataset.id); store.save(); }
   if (on === 'rentals') { h.rentals.enabled = el.checked; store.save(); render(); }
+  if (on === 'wats') { h.wats = el.checked; store.save(); render(); }
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && U.view === 'rate' && !['INPUT', 'TEXTAREA', 'BUTTON', 'A'].includes(e.target.tagName || '') ) A.rateSave();
@@ -611,9 +661,10 @@ function bindSwipes() {
 }
 
 // ---------- boot ----------
+U.thinking = false;
 fetch('./catalog.json').then(r => r.json()).then(j => {
   meta = j; catalog = j.titles; byId = Object.fromEntries(catalog.map(t => [t.id, t]));
   ready = true; render();
   if (U.scroll) { requestAnimationFrame(() => window.scrollTo(0, U.scroll)); U.scroll = 0; }
-}).catch(() => { app.innerHTML = '<h1>Family Movie Night</h1><p>The movie catalog didn’t load. Check the connection and reload.</p>'; });
+}).catch(() => { app.innerHTML = `${brand}<h1>Uh oh.</h1><p>The movie catalog didn’t load. Check the connection and reload.</p>`; });
 }
